@@ -1,0 +1,25 @@
+{
+  "name": "easy-hulusi",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "check": "tsc --noEmit",
+    "build": "npm run check && vite build",
+    "assets": "node scripts/inspect.mjs && python scripts/assets.py",
+    "test": "node --experimental-strip-types --test tests/music.test.mjs",
+    "verify": "node tests/mobile.mjs"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "vite": "7.3.8",
+    "typescript": "5.8.2",
+    "@types/three": "0.180.0",
+    "tailwindcss": "4.1.18",
+    "@tailwindcss/vite": "4.1.18",
+    "playwright-core": "1.57.0",
+    "meshoptimizer": "0.22.0"
+  }
+}

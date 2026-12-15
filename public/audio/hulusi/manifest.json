@@ -1,0 +1,82 @@
+[
+  {
+    "file": "midi-64.wav",
+    "source": "hulusiRec01.wav",
+    "hz": 330.75,
+    "start": 0.64,
+    "end": 1.6403854875283446,
+    "gain": 0.322
+  },
+  {
+    "file": "midi-67.wav",
+    "source": "hulusiRec02.wav",
+    "hz": 393.375,
+    "start": 0.32,
+    "end": 0.8207482993197279,
+    "gain": 0.466
+  },
+  {
+    "file": "midi-69.wav",
+    "source": "hulusiRec03.wav",
+    "hz": 445.75,
+    "start": 0.32,
+    "end": 0.8179591836734694,
+    "gain": 0.371
+  },
+  {
+    "file": "midi-71.wav",
+    "source": "hulusiRec04.wav",
+    "hz": 493.75,
+    "start": 0.32,
+    "end": 0.8202947845804989,
+    "gain": 0.305
+  },
+  {
+    "file": "midi-72.wav",
+    "source": "hulusiRec05.wav",
+    "hz": 527.75,
+    "start": 0.32,
+    "end": 0.8185260770975057,
+    "gain": 0.274
+  },
+  {
+    "file": "midi-74.wav",
+    "source": "hulusiRec06.wav",
+    "hz": 590.0,
+    "start": 0.32,
+    "end": 0.8200453514739229,
+    "gain": 0.376
+  },
+  {
+    "file": "midi-76.wav",
+    "source": "hulusiRec07.wav",
+    "hz": 666.75,
+    "start": 0.32,
+    "end": 0.8209070294784581,
+    "gain": 0.285
+  },
+  {
+    "file": "midi-77.wav",
+    "source": "hulusiRec08.wav",
+    "hz": 708.25,
+    "start": 0.32,
+    "end": 0.8198866213151927,
+    "gain": 0.261
+  },
+  {
+    "file": "midi-79.wav",
+    "source": "hulusiRec09.wav",
+    "hz": 780.5,
+    "start": 0.32,
+    "end": 0.8209297052154195,
+    "gain": 0.259
+  },
+  {
+    "file": "midi-81.wav",
+    "source": "hulusiRec10.wav",
+    "hz": 882.0,
+    "start": 0.32,
+    "end": 0.8189342403628118,
+    "gain": 0.234
+  }
+]
