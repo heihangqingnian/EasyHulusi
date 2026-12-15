@@ -34,13 +34,31 @@ try {
       return connect.call(this, dest, ...args);
     };
   });
-  await page.goto("http://127.0.0.1:5173");
+  let unblock;
+  const gate = new Promise((resolve) => {
+    unblock = resolve;
+  });
+  await page.route("**/models/hulusi.glb", async (route) => {
+    await gate;
+    await route.continue();
+  });
+  await page.goto(process.env.TEST_URL || "http://127.0.0.1:5173");
+  assert.ok(await page.isVisible("#boot"));
+  assert.equal(await page.isVisible("main"), false);
+  await page.screenshot({ path: ".tmp/boot.png" });
+  unblock();
   await page.waitForSelector("#enter:enabled");
   const shot = async (name) => {
     await page.waitForTimeout(900);
     await page.screenshot({ path: ".tmp/" + name + ".png" });
   };
   await shot("home");
+  await page.click("#culture");
+  await shot("culture");
+  for (let i = 0; i < 7; i++) await page.click("#next");
+  assert.equal(await page.locator(".chart div").count(), 9);
+  await shot("chart");
+  await page.click("#closeBook");
   await page.getByText("簧片", { exact: true }).click();
   await shot("reed");
   await page.click("#close");
@@ -56,6 +74,16 @@ try {
   const cdp = await page.context().newCDPSession(page);
   const touch = (type, touchPoints) =>
     cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+  await touch("touchStart", [points[1]]);
+  await touch("touchMove", [{ ...points[1], x: points[1].x + 40 }]);
+  assert.equal(await page.locator(".hole.on").count(), 1);
+  await touch("touchStart", [{ ...points[1], x: points[1].x + 40 }, points[2]]);
+  assert.equal(await page.locator(".hole.on").count(), 2);
+  await touch("touchCancel", []);
+  await touch("touchStart", [{ ...points[1], x: points[1].x + 70 }]);
+  await touch("touchMove", [points[1]]);
+  assert.equal(await page.locator(".hole.on").count(), 1);
+  await touch("touchEnd", []);
   await touch("touchStart", points);
   await page.waitForTimeout(400);
   console.log(points, await page.locator("#note").innerText());
@@ -66,7 +94,15 @@ try {
       window.meter.getFloatTimeDomainData(a);
       return Math.max(...a);
     });
-  assert.ok((await level()) > 0.001);
+  await page.waitForFunction(
+    () => {
+      const samples = new Float32Array(2048);
+      window.meter.getFloatTimeDomainData(samples);
+      return Math.max(...samples) > 0.001;
+    },
+    null,
+    { timeout: 3500 },
+  );
   await page.waitForTimeout(10000);
   assert.ok((await level()) > 0.001);
   await touch("touchEnd", []);
@@ -87,29 +123,62 @@ try {
   await page.waitForTimeout(100);
   // Hold length in eighths. The long low 6 crosses one bar line.
   for (const [count, ticks] of [
-    [6,1],[6,1],[4,1],[4,2],
-    [4,1],[3,1],[3,1],[2,1],[2,2],
-    [2,1],[3,1],[3,1],[4,1],[4,1],[6,1],
-    [4,4],[3,1],[4,1],[6,12],[0,2],
-    [6,2],[4,2],[2,2],[3,2],[4,2]
+    [6, 1],
+    [6, 1],
+    [4, 1],
+    [4, 2],
+    [4, 1],
+    [3, 1],
+    [3, 1],
+    [2, 1],
+    [2, 2],
+    [2, 1],
+    [3, 1],
+    [3, 1],
+    [4, 1],
+    [4, 1],
+    [6, 1],
+    [4, 4],
+    [3, 1],
+    [4, 1],
+    [6, 12],
+    [0, 2],
+    [6, 2],
+    [4, 2],
+    [2, 2],
+    [3, 2],
+    [4, 2],
   ]) {
-    if(count) await touch("touchStart", points.slice(0,count));
-    await page.waitForTimeout(ticks*150+170);
-    if(count) await touch("touchEnd", []);
+    if (count) await touch("touchStart", points.slice(0, count));
+    await page.waitForTimeout(ticks * 150 + 170);
+    if (count) await touch("touchEnd", []);
     await page.waitForTimeout(90);
   }
   assert.match(await page.locator("#guide").innerText(), /已完成/);
   await page.click("#settings");
   await page.click("#calibrate");
-  await touch("touchStart",[points[0]]);
-  await touch("touchMove",[{...points[0],x:points[0].x+20}]);
-  await touch("touchEnd",[]);
+  await page.click("#tryTouch");
+  await touch("touchStart", points);
+  assert.match(await page.locator("#guide").innerText(), /当前 7 指/);
+  await touch("touchEnd", []);
+  await page.click("#tryTouch");
+  await page.locator("#radius").press("ArrowRight");
+  assert.deepEqual(
+    await holes.evaluateAll((nodes) => nodes.map((n) => n.offsetWidth)),
+    Array(7).fill(61),
+  );
+  await page.selectOption("#property", "gap");
+  await page.locator("#radius").press("ArrowLeft");
+  await shot("calibrate");
+  await touch("touchStart", [points[0]]);
+  await touch("touchMove", [{ ...points[0], x: points[0].x + 20 }]);
+  await touch("touchEnd", []);
   await page.click("#save");
   await page.reload();
   await page.click("#enter:enabled");
   await page.waitForTimeout(850);
-  const moved=await holes.first().boundingBox();
-  assert.ok(Math.abs(moved.x+moved.width/2-points[0].x-20)<2);
+  const moved = await holes.first().boundingBox();
+  assert.ok(Math.abs(moved.x + moved.width / 2 - points[0].x - 20) < 2);
   await page.click("#settings");
   await page.click("#calibrate");
   await page.click("#defaults");
@@ -117,10 +186,10 @@ try {
   await page.click("#auto");
   await touch("touchStart", [points[0]]);
   await page.waitForTimeout(180);
-  assert.ok((await level()) < .001);
+  assert.ok((await level()) < 0.001);
   await page.keyboard.down("Shift");
   await page.waitForTimeout(200);
-  assert.ok((await level()) > .001);
+  assert.ok((await level()) > 0.001);
   await page.keyboard.up("Shift");
   await touch("touchEnd", []);
   await page.evaluate(() => {
@@ -134,15 +203,21 @@ try {
   assert.equal(await page.isChecked("#mic"), false);
   await page.click("#dismiss");
   await page.click("#back");
-  for(const title of ["吹嘴","葫芦斗","主管","副管"]){
+  for (const title of ["吹嘴", "葫芦斗", "主管", "副管"]) {
     await page.waitForTimeout(650);
-    await page.locator(".pin").getByText(title,{exact:true}).or(page.locator(".pin",{hasText:title})).first().click();
-    assert.equal(await page.locator("#panel h2").innerText(),title);
+    await page
+      .locator(".pin")
+      .getByText(title, { exact: true })
+      .or(page.locator(".pin", { hasText: title }))
+      .first()
+      .click();
+    assert.equal(await page.locator("#panel h2").innerText(), title);
     await page.click("#close");
   }
   for (const [width, height] of [
     [360, 740],
     [430, 932],
+    [844, 390],
   ]) {
     await page.setViewportSize({ width, height });
     await shot("home" + width);

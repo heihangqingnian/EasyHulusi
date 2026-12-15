@@ -45,5 +45,5 @@ const glb = Buffer.concat([
   words(offset, 0x004e4942),
   ...chunks,
 ]);
-fs.writeFileSync("public/models/hulusi.glb", glb);
+fs.writeFileSync("web/public/models/hulusi.glb", glb);
 console.log("GLB", raw.length, "->", glb.length);

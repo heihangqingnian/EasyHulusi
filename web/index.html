@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0b2829" />
+    <link rel="icon" href="./mark.svg" />
+    <style>
+      html,
+      body {
+        background: #092527;
+        margin: 0;
+      }
+      html:not(.ready) main,
+      html:not(.ready) #land {
+        visibility: hidden;
+      }
+      #boot {
+        position: fixed;
+        inset: 0;
+        z-index: 99;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        background: radial-gradient(ellipse at 50% 40%, #24524a, #092527);
+        color: #f8dda6;
+        font: 14px system-ui;
+        transition: opacity 0.24s;
+      }
+      #boot b {
+        font: 36px serif;
+        letter-spacing: 0.28em;
+        margin: 12px 0 20px;
+        padding-left: 0.28em;
+      }
+      #boot img {
+        width: 108px;
+        height: 108px;
+      }
+      #boot progress {
+        width: 140px;
+        height: 5px;
+        accent-color: #eaca8b;
+        margin-bottom: 10px;
+      }
+      #boot button {
+        margin: 20px auto;
+        color: inherit;
+        border: 1px solid;
+        padding: 10px 18px;
+        border-radius: 20px;
+      }
+      .ready #boot {
+        opacity: 0;
+        pointer-events: none;
+      }
+    </style>
+    <title>葫芦丝 · 听竹</title>
+  </head>
+  <body>
+    <div id="boot" role="status">
+      <img src="./mark.svg" alt="" /><b>听竹</b>
+      <progress id="loadProgress" aria-label="加载进度"></progress>
+      <span id="loadStatus">正在准备乐器…</span>
+      <button hidden id="retry" onclick="location.reload()">重新加载</button>
+    </div>
+    <script>
+      setTimeout(function () {
+        if (!document.documentElement.classList.contains("ready")) {
+          document.getElementById("loadStatus").textContent =
+            "加载时间较长，请检查网络或重试";
+          document.getElementById("retry").hidden = false;
+        }
+      }, 20000);
+    </script>
+    <div id="land"></div>
+    <main class="relative mx-auto h-full">
+      <section id="home">
+        <header class="flex justify-between items-center">
+          <div>
+            <h1>葫芦丝<span>听竹</span></h1>
+            <p>傣族传统乐器　·　降 B 调</p>
+          </div>
+          <div class="flex gap-3">
+            <button
+              id="labels"
+              class="round"
+              aria-label="显示或隐藏标注"
+              data-icon="tag"
+            ></button
+            ><button
+              id="reset"
+              class="round"
+              aria-label="复位视角"
+              data-icon="reset"
+            ></button>
+          </div>
+        </header>
+      </section>
+      <section id="play" hidden>
+        <header class="flex items-center justify-between">
+          <button
+            class="round"
+            id="back"
+            aria-label="返回首页"
+            data-icon="back"
+          ></button>
+          <div class="switch">
+            <button id="free" class="active">自由吹奏</button
+            ><button id="lesson">亮灯跟吹</button>
+          </div>
+          <button
+            class="round"
+            id="settings"
+            aria-label="演奏设置"
+            data-icon="settings"
+          ></button>
+        </header>
+        <div class="text-center" id="guide"></div>
+      </section>
+      <div id="stage">
+        <canvas></canvas
+        ><svg
+          id="lines"
+          class="absolute inset-0 w-full h-full pointer-events-none"
+        ></svg>
+        <div id="pins"></div>
+        <div id="holes" hidden></div>
+      </div>
+      <footer id="intro">
+        <div class="hint flex items-center justify-center gap-2">
+          <i data-icon="orbit"></i>单指旋转<b>·</b>双指缩放<b>·</b>点击标注探索
+        </div>
+        <div class="discover">
+          <button id="culture">葫芦丝小史</button
+          ><button id="learn">演奏入门</button>
+        </div>
+        <button id="enter" class="gold w-full" disabled>
+          <i data-icon="wave"></i>开始吹奏体验<i data-icon="arrow"></i>
+        </button>
+      </footer>
+      <footer id="panel" hidden>
+        <div class="flex items-center justify-between">
+          <h2></h2>
+          <button id="close" aria-label="关闭" data-icon="close"></button>
+        </div>
+        <p></p>
+      </footer>
+      <footer id="controls" hidden>
+        <div class="flex justify-between items-center">
+          <span id="note"></span><button id="auto">自动吹气</button>
+        </div>
+        <button id="breath" class="gold w-full">
+          <i data-icon="wind"></i>按住吹气
+        </button>
+      </footer>
+      <footer id="editor" hidden>
+        <div class="adjust">
+          <select id="property" aria-label="调整项目">
+            <option value="diameter">统一孔径</option>
+            <option value="gap">音孔间距</option>
+            <option value="spread">左右分距</option>
+            <option value="dx">左右偏移</option>
+            <option value="dy">上下偏移</option>
+            <option value="slop">触控容错</option>
+            <option value="radius">单孔半径</option>
+          </select>
+          <input
+            type="range"
+            min="44"
+            max="84"
+            id="radius"
+            aria-label="调整数值"
+          />
+          <output id="value"></output>
+        </div>
+        <div class="flex justify-between">
+          <button id="defaults">重置</button><button id="export">导出</button
+          ><button id="cancel">取消</button><button id="save">保存</button>
+        </div>
+      </footer>
+      <dialog>
+        <header class="flex justify-between items-center">
+          <h2>演奏设置</h2>
+          <button data-icon="close" id="dismiss" aria-label="关闭设置"></button>
+        </header>
+        <label>静音练习<input type="checkbox" id="mute" /></label>
+        <label id="hapticRow" hidden
+          >按孔轻振<input type="checkbox" id="vibrate"
+        /></label>
+        <label>麦克风吹气<input type="checkbox" id="mic" /></label>
+        <p id="notice">只在本机检测音量，不保存录音。建议佩戴耳机。</p>
+        <label
+          >吹气阈值<input
+            type="range"
+            id="threshold"
+            min="1"
+            max="15"
+            value="4"
+        /></label>
+        <button class="gold w-full" id="calibrate">孔位坐标校准</button>
+        <p>
+          双手按住亮起的孔，松手即开放。左侧为背孔，正面从上到下为 1 至 6
+          孔。电脑可用空格和 A S D J K L，按 Shift 吹气。
+        </p>
+      </dialog>
+      <dialog id="book">
+        <header class="flex justify-between items-center">
+          <span id="chapter"></span>
+          <button
+            data-icon="close"
+            id="closeBook"
+            aria-label="关闭读本"
+          ></button>
+        </header>
+        <article id="page"></article>
+        <nav class="flex items-center justify-between">
+          <button id="prev">上一页</button><span id="number"></span
+          ><button id="next">下一页</button>
+        </nav>
+      </dialog>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,3 +1,4 @@
+# Dependencies, web builds and local SDK / Gradle downloads
 node_modules/
 dist/
 .tmp/
@@ -11,6 +12,40 @@ dist/
 .env.*
 !.env.example
 !.env.*.example
+.npmrc
+*.local.xcconfig
+.idea/
+.vscode/*.local.json
+
+# Signing keys, provisioning profiles and private build settings
+*.jks
+*.keystore
+*.p8
+*.p12
+*.pfx
+*.key
+*.pem
+*.mobileprovision
+*.provisionprofile
+key.properties
+keystore.properties
+signing.properties
+local.properties
+google-services.json
+GoogleService-Info.plist
+
+# Mobile exports outside the native build folders
+*.apk
+*.aab
+*.apks
+*.ipa
+*.xcarchive/
+*.xcresult/
+*.dSYM/
+*.dSYM.zip
+*.xcuserstate
+xcuserdata/
+DerivedData/
 
 # Logs and test output
 *.log
@@ -28,4 +63,5 @@ __pycache__/
 Thumbs.db
 Desktop.ini
 
-assets/*
+# Keep original source materials local. Runtime assets live in web/public/.
+/assets/

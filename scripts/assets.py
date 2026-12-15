@@ -28,12 +28,12 @@ for name,parts in groups.items():
     p.vertices = p.vertices.round(3)
     p.visual = trimesh.visual.ColorVisuals(mesh=p)
     scene.add_geometry(p,node_name=name,geom_name=name)
-Path('public/models').mkdir(parents=True,exist_ok=True)
+Path('web/public/models').mkdir(parents=True,exist_ok=True)
 Path('.tmp').mkdir(exist_ok=True)
 scene.export('.tmp/model.glb',include_normals=True)
 subprocess.run(['node','scripts/compress.mjs'],check=True)
 
-out = Path('public/audio/hulusi')
+out = Path('web/public/audio/hulusi')
 out.mkdir(parents=True,exist_ok=True)
 bank = []
 for file in sorted((root/'sound').glob('*.wav')):

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { bars, bits, breathGain, fingering, lesson } from "../src/music.ts";
+import { bars, bits, breathGain, fingering, lesson } from "../web/src/music.ts";
 test("七孔状态，重复触点和音域", () => {
   assert.equal(bits([0, 1, 2, 3, 3]), "1111000");
   assert.equal(bits([]), "0000000");
@@ -32,7 +32,7 @@ test("麦克风门限迟滞", () => {
   assert.equal(breathGain(0.9, 0.04, false), 1);
 });
 test("十个采样的循环边界与音高标记", () => {
-  const dir = "public/audio/hulusi/";
+  const dir = "web/public/audio/hulusi/";
   const files = JSON.parse(readFileSync(dir + "manifest.json"));
   assert.equal(files.length, 10);
   for (const s of files) {

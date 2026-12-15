@@ -1,0 +1,7 @@
+{
+  "appId": "com.easyhulusi.tingzhu",
+  "appName": "听竹",
+  "webDir": "web/dist",
+  "backgroundColor": "#092527",
+  "ios": { "contentInset": "never" }
+}
