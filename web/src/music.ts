@@ -14,8 +14,40 @@ export function bits(held: Iterable<number>) {
   const down = new Set(held);
   return Array.from({ length: 7 }, (_, i) => +down.has(i)).join("");
 }
-export function breathGain(rms: number, threshold: number, open: boolean) {
-  return rms > threshold * (open ? 0.72 : 1) ? Math.min(1, 0.22 + rms * 3) : 0;
+export const pitches = Object.keys(fingering).sort(
+  (a, b) => fingering[b][1] - fingering[a][1],
+);
+
+// An explicit all-open key plays 6. With no input the instrument is silent.
+export function playedCode(held: Iterable<number>, shortcut?: string) {
+  if (shortcut) return shortcut;
+  const holes = bits(held);
+  return holes === "0000000" ? "" : holes;
+}
+// Most recently pressed key takes priority. Releasing it restores held keys.
+export function shortcutCode(
+  keys: Map<number, string>,
+  id: number,
+  next?: string,
+) {
+  if (keys.get(id) !== next) {
+    keys.delete(id);
+    if (next) keys.set(id, next);
+  }
+  let current: string | undefined;
+  for (const value of keys.values()) current = value;
+  return current;
+}
+export function performanceState(
+  code: string,
+  practice: boolean,
+  target?: string,
+) {
+  const pitch = fingering[code];
+  return {
+    midi: practice || target === "" ? 0 : (pitch?.[1] ?? 0),
+    matches: target !== undefined && target === code,
+  };
 }
 // Dan Tang, bars 13–20, 3/4. Eighth-note units. 0 = rest, -6 = lower sixth.
 export const bars = [

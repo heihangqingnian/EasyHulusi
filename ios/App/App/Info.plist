@@ -6,8 +6,6 @@
 	<string>$(CAPACITOR_DEBUG)</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>zh_CN</string>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>检测吹气强度来控制葫芦丝音量。声音仅在本机分析，不录存或上传。</string>
 	<key>CFBundleDisplayName</key>
         <string>听竹</string>
 	<key>CFBundleExecutable</key>

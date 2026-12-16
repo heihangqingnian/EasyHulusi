@@ -1,6 +1,6 @@
 export const settings = {
   diameter: [44, 84, 60],
-  gap: [48, 116, 86],
+  gap: [0, 72, 26],
   spread: [0, 150, 64],
   dx: [-70, 70, 0],
   dy: [-100, 100, 0],
@@ -12,7 +12,8 @@ type Hole = { x: number; y: number; r: number };
 export type Pad = { x: number; y: number; r: number };
 export function defaults() {
   return {
-    gap: 86,
+    gap: 26,
+    gapUnit: "edge",
     spread: 64,
     dx: 0,
     dy: 0,
@@ -32,6 +33,9 @@ export function restore(json: string, legacy: string) {
   try {
     const data = json ? JSON.parse(json) : { holes: JSON.parse(legacy) };
     if (!Array.isArray(data.holes) || data.holes.length !== 7) return config;
+    // v2 stored center distance. Convert once without changing saved offsets.
+    if (data.gapUnit !== "edge" && Number.isFinite(data.gap))
+      data.gap -= Number.isFinite(data.diameter) ? data.diameter : 60;
     for (const key of [
       "gap",
       "spread",
@@ -57,24 +61,48 @@ export function restore(json: string, legacy: string) {
   return config;
 }
 
-// Keep the two hands slightly staggered. The anchors on the model stay unchanged.
+export function spacing(config: Layout, w: number, h: number) {
+  const front = config.holes.slice(1);
+  const sum = (group: Hole[]) => group.reduce((total, p) => total + 2 * p.r, 0);
+  const split = h < 340 || sum(front) + 6 > h;
+  const columns = split ? [front.slice(0, 3), front.slice(3)] : [front];
+  const free = h - 6 - Math.max(...columns.map(sum));
+  const max = clamp(
+    0,
+    Math.floor(free / (columns[0].length - 1)),
+    settings.gap[1],
+  );
+  return { split, max, gap: Math.min(config.gap, max) };
+}
+export function setGap(config: Layout, gap: number) {
+  config.gap = clamp(0, gap, settings.gap[1]);
+  // Re-space the front rows only. Keep the thumb and horizontal tuning.
+  config.holes.slice(1).forEach((p) => (p.y = 0));
+}
+
+// Vertical spacing is measured between edges, including individually sized pads.
 export function pads(config: Layout, w: number, h: number): Pad[] {
   const radius = Math.max(...config.holes.map((p) => p.r));
-  const wide = h < 340 && w >= 300;
-  const rows = wide ? 3 : 6;
-  const step = Math.min(
-    config.gap,
-    Math.max(0, (h - 2 * radius - 6) / (rows - 1)),
-  );
-  const range = ((rows - 1) * step) / 2;
-  const cy = clamp(radius + range, h / 2 + config.dy, h - radius - range);
-  const spread = wide
+  const { split, gap } = spacing(config, w, h);
+  const rows = split ? 3 : 6;
+  const positions = [0];
+  for (let start = 1; start <= 6; start += rows) {
+    const group = config.holes.slice(start, start + rows);
+    const height =
+      group.reduce((sum, p) => sum + 2 * p.r, 0) + (rows - 1) * gap;
+    let y = clamp(0, (h - height) / 2 + config.dy, h - height);
+    for (const p of group) {
+      positions.push(y + p.r);
+      y += 2 * p.r + gap;
+    }
+  }
+  const spread = split
     ? Math.max(2 * radius + 14, config.spread)
     : config.spread;
   return config.holes.map(({ x, y, r }, i) => {
     const left =
       i === 0 ? 0 : w / 2 + config.dx + ((i <= 3 ? -1 : 1) * spread) / 2;
-    const top = i === 0 ? 0 : cy + (((i - 1) % rows) - (rows - 1) / 2) * step;
+    const top = positions[i];
     return {
       x: clamp(r, left + w * x, w - r),
       y: clamp(r, top + h * y, h - r),

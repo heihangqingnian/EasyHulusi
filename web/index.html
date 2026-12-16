@@ -129,6 +129,7 @@
         ></svg>
         <div id="pins"></div>
         <div id="holes" hidden></div>
+        <div id="keys" role="group" aria-label="快捷音键" hidden></div>
       </div>
       <footer id="intro">
         <div class="hint flex items-center justify-center gap-2">
@@ -150,18 +151,24 @@
         <p></p>
       </footer>
       <footer id="controls" hidden>
-        <div class="flex justify-between items-center">
-          <span id="note"></span><button id="auto">自动吹气</button>
+        <label class="adjust" for="gap"
+          >统一孔间隙
+          <input type="range" id="gap" min="0" max="60" />
+          <output id="gapValue"></output>
+        </label>
+        <div class="playModes">
+          <span id="note"></span>
+          <div class="switch">
+            <button id="sound" class="active" aria-pressed="true">吹奏</button>
+            <button id="practice" aria-pressed="false">指法练习</button>
+          </div>
         </div>
-        <button id="breath" class="gold w-full">
-          <i data-icon="wind"></i>按住吹气
-        </button>
       </footer>
       <footer id="editor" hidden>
         <div class="adjust">
           <select id="property" aria-label="调整项目">
             <option value="diameter">统一孔径</option>
-            <option value="gap">音孔间距</option>
+            <option value="gap">统一孔间隙</option>
             <option value="spread">左右分距</option>
             <option value="dx">左右偏移</option>
             <option value="dy">上下偏移</option>
@@ -187,24 +194,13 @@
           <h2>演奏设置</h2>
           <button data-icon="close" id="dismiss" aria-label="关闭设置"></button>
         </header>
-        <label>静音练习<input type="checkbox" id="mute" /></label>
         <label id="hapticRow" hidden
           >按孔轻振<input type="checkbox" id="vibrate"
         /></label>
-        <label>麦克风吹气<input type="checkbox" id="mic" /></label>
-        <p id="notice">只在本机检测音量，不保存录音。建议佩戴耳机。</p>
-        <label
-          >吹气阈值<input
-            type="range"
-            id="threshold"
-            min="1"
-            max="15"
-            value="4"
-        /></label>
         <button class="gold w-full" id="calibrate">孔位坐标校准</button>
         <p>
-          双手按住亮起的孔，松手即开放。左侧为背孔，正面从上到下为 1 至 6
-          孔。电脑可用空格和 A S D J K L，按 Shift 吹气。
+          单指按住右侧音键，滑动换音，松手停止。指法练习时只显示按孔位置。左侧是背孔，前孔编号
+          1 至 6。电脑可用空格和 A S D J K L 按孔。
         </p>
       </dialog>
       <dialog id="book">

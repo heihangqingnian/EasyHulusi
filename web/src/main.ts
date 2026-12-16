@@ -5,6 +5,8 @@ import { setupBook } from "./book";
 import {
   defaults,
   pads,
+  spacing,
+  setGap,
   restore,
   hitTest,
   settings,
@@ -15,7 +17,14 @@ import "./style.css";
 import { landscape } from "./art";
 import { createScene, parts, heights } from "./scene";
 import { Sound } from "./audio";
-import { bits, fingering, lesson } from "./music";
+import {
+  fingering,
+  lesson,
+  playedCode,
+  shortcutCode,
+  pitches,
+  performanceState,
+} from "./music";
 
 const el = (id: string) => document.getElementById(id)!;
 const input = (id: string) => el(id) as HTMLInputElement;
@@ -30,15 +39,15 @@ let dragging: {
   dx: number;
   dy: number;
 } | null = null;
-const pointers = new Map<number, number>(),
-  blows = new Set<number>();
+const pointers = new Map<number, number>();
+const shortcuts = new Map<number, string>();
+const keys = el("keys");
+let practice = false;
 let playing = false,
   editing = false,
-  automatic = true,
   labels = true,
-  air = 0,
   ready = false;
-let raw = "0000000",
+let raw = "",
   code = raw,
   debounce = 0,
   course = false,
@@ -66,9 +75,13 @@ function syncSlider() {
   const slider = input("radius");
   const [min, max] = settings[key];
   slider.min = String(min);
-  slider.max = String(max);
+  slider.max = key === "gap" ? input("gap").max : String(max);
   slider.value = String(
-    key === "radius" ? config.holes[selected].r : config[key],
+    key === "radius"
+      ? config.holes[selected].r
+      : key === "gap"
+        ? Number(input("gap").value)
+        : config[key],
   );
   el("value").textContent = slider.value + " px";
 }
@@ -94,6 +107,11 @@ const links = rings.map(() => {
 function layout() {
   const w = stage.clientWidth,
     h = stage.clientHeight;
+  const limits = spacing(config, w, h);
+  input("gap").max = String(limits.max);
+  input("gap").value = String(limits.gap);
+  el("gapValue").textContent = limits.gap + " px";
+  if (editing) syncSlider();
   centers = pads(config, w, h);
   centers.forEach(({ x, y, r }, i) => {
     const [ax, ay] = scene.project(0, heights[i]);
@@ -120,11 +138,11 @@ function home() {
   playing = false;
   course = false;
   stop();
-  disconnect();
   show("home", true);
   show("intro", true);
   show("panel", false);
-  for (const id of ["play", "controls", "holes", "editor"]) show(id, false);
+  for (const id of ["play", "controls", "keys", "holes", "editor"])
+    show(id, false);
   pins(true);
   scene.view();
 }
@@ -184,7 +202,7 @@ el("enter").onclick = () => {
   show("home", false);
   show("intro", false);
   pins(false);
-  for (const id of ["play", "controls", "holes"]) show(id, true);
+  for (const id of ["play", "controls", "keys", "holes"]) show(id, true);
   scene.view(true);
   selectCourse(false);
   audio
@@ -199,6 +217,14 @@ el("enter").onclick = () => {
 };
 function guide() {
   const target = lesson[step];
+  for (const button of keyButtons) {
+    const value = button.dataset.code;
+    button.classList.toggle("held", raw === value);
+    button.classList.toggle(
+      "suggested",
+      course && !paused && value === target?.code,
+    );
+  }
   rings.forEach((b, i) => {
     b.classList.toggle("on", raw[i] === "1");
     b.classList.toggle("want", course && !paused && target?.code[i] === "1");
@@ -220,25 +246,24 @@ function guide() {
         ? "当前 " + pointers.size + " 指 · 设备报告 " + max + " 指"
         : key + " · 拖动孔位微调") +
       "<br>" +
-      raw;
+      (raw || "0000000");
     syncSlider();
   } else if (!course)
-    g.innerHTML =
-      "左侧为背孔 · 按住音孔，松手放开<br>试一试　按背孔吹 5，再加 1 孔吹 3";
+    g.innerHTML = "右侧按住音键，滑动换音<br>也可以直接按孔 · 左侧为背孔";
   else if (!target)
     g.innerHTML = '<button id="again">已完成八小节　↻ 再练一次</button>';
   else {
     const hint = paused
       ? "已暂停"
       : waitRelease
-        ? "松开后再吹一次"
+        ? "松开后再按一次"
         : !target.code
-          ? "休止 · 换气"
+          ? "休止 · 请松手"
           : target.tie
             ? "保持长音"
             : code === target.code
-              ? "吹气发声"
-              : "按亮起的孔，松开红色孔";
+              ? "保持按住"
+              : "按金色音键或按孔";
     g.innerHTML =
       "<div>月光下的凤尾竹 · " +
       target.bar +
@@ -262,38 +287,33 @@ function advance() {
   update();
 }
 function update() {
-  const gain = blows.size
-    ? 0.85
-    : air || (automatic && code !== "0000000" ? 0.85 : 0);
   const note = fingering[code];
-  const active = playing && !editing && !dialog.open && !paused && ready;
+  const active = playing && !editing && !dialog.open && !paused;
   const target = course ? lesson[step] : undefined;
-  const valid = active && gain && note && (!course || target?.code);
-  audio.play(valid ? note[1] : 0, valid ? gain : 0);
-  el("note").textContent = !ready
-    ? "采样加载中"
-    : !note
-      ? "请调整指法"
-      : (audio.muted ? "静音练习　" : valid ? "正在吹奏　" : "简谱　") +
-        note[0];
-  el("breath").classList.toggle("pressed", !!valid);
-  el("auto").classList.toggle("active", automatic);
+  const result = performanceState(code, practice, target?.code);
+  const midi = active && ready && (!course || target) ? result.midi : 0;
+  audio.play(midi, midi ? 0.85 : 0);
+  el("note").textContent =
+    !ready && !practice
+      ? "采样加载中"
+      : !code
+        ? "等待按键"
+        : !note
+          ? "请调整指法"
+          : note[0] + (code === "0000000" ? " · 全开" : "");
   if (!target) return;
-  if (waitRelease && (!gain || target.code !== code)) {
+  if (waitRelease && target.code !== code) {
     waitRelease = false;
     guide();
   }
-  const match =
-    active &&
-    !waitRelease &&
-    (target.code ? gain && code === target.code && code === raw : !gain);
+  const match = active && !waitRelease && code === raw && result.matches;
   if (!match) {
     clearTimeout(timer);
     timer = 0;
   } else if (!timer) timer = window.setTimeout(advance, target.ticks * 150);
 }
-function changed() {
-  const next = bits(pointers.values());
+function changed(immediate = false) {
+  const next = playedCode(pointers.values(), currentKey);
   if (raw === next) {
     if (editing) guide();
     return;
@@ -302,7 +322,7 @@ function changed() {
     native &&
     input("vibrate").checked &&
     !editing &&
-    [...next].some((bit, i) => bit === "1" && raw[i] === "0")
+    [...next].some((bit, i) => bit === "1" && raw[i] !== "1")
   ) {
     void Haptics.impact({ style: ImpactStyle.Light }).catch(() => {});
   }
@@ -313,11 +333,13 @@ function changed() {
     clearTimeout(timer);
     timer = 0;
   }
-  debounce = window.setTimeout(() => {
+  const commit = () => {
     code = raw;
     guide();
     update();
-  }, 30);
+  };
+  if (immediate || !raw) commit();
+  else debounce = window.setTimeout(commit, 30);
 }
 function stop() {
   clearTimeout(timer);
@@ -325,9 +347,9 @@ function stop() {
   clearTimeout(debounce);
   pointers.clear();
   dragging = null;
-  blows.clear();
-  air = 0;
-  code = raw = "0000000";
+  shortcuts.clear();
+  currentKey = undefined;
+  code = raw = "";
   audio.play(0, 0);
   guide();
 }
@@ -357,11 +379,76 @@ el("guide").onclick = (e) => {
 };
 el("free").onclick = () => selectCourse(false);
 el("lesson").onclick = () => selectCourse(true);
-el("auto").onclick = () => {
-  disconnect();
-  automatic = !automatic;
+function setPractice(silent: boolean) {
+  practice = silent;
+  for (const id of ["sound", "practice"]) {
+    const selected = (id === "practice") === practice;
+    el(id).classList.toggle("active", selected);
+    el(id).setAttribute("aria-pressed", String(selected));
+  }
   update();
+}
+el("sound").onclick = () => setPractice(false);
+el("practice").onclick = () => setPractice(true);
+input("gap").oninput = () => {
+  setGap(config, Number(input("gap").value));
+  layout();
 };
+input("gap").onchange = () => {
+  try {
+    localStorage.setItem(storage, JSON.stringify(config));
+  } catch {
+    el("guide").textContent = "无法保存，间隙仅本次生效";
+  }
+};
+function hitKey(e: PointerEvent) {
+  const b = document
+    .elementFromPoint(e.clientX, e.clientY)
+    ?.closest<HTMLButtonElement>("#keys button");
+  return b?.dataset.code;
+}
+let currentKey: string | undefined;
+function setKey(id: number, value?: string) {
+  currentKey = shortcutCode(shortcuts, id, value);
+  changed(true);
+}
+const keyButtons = pitches.map((value, i) => {
+  const b = document.createElement("button");
+  b.dataset.code = value;
+  b.textContent = fingering[value][0].replace("音 ", "");
+  b.setAttribute("aria-label", fingering[value][0]);
+  b.onkeydown = (e) => {
+    if ((e.key === " " || e.key === "Enter") && !e.repeat) {
+      e.preventDefault();
+      e.stopPropagation();
+      setKey(-10 - i, value);
+    }
+  };
+  b.onkeyup = b.onblur = () => {
+    if (shortcuts.has(-10 - i)) setKey(-10 - i);
+  };
+  keys.append(b);
+  return b;
+});
+keys.onpointerdown = (e) => {
+  const value = hitKey(e);
+  if (!value || editing) return;
+  e.preventDefault();
+  keys.setPointerCapture(e.pointerId);
+  setKey(e.pointerId, value);
+};
+keys.onpointermove = (e) => {
+  if (!keys.hasPointerCapture(e.pointerId)) return;
+  const value = hitKey(e);
+  if (value === shortcuts.get(e.pointerId)) return;
+  setKey(e.pointerId, value);
+};
+keys.onpointerup =
+  keys.onpointercancel =
+  keys.onlostpointercapture =
+    (e) => {
+      if (shortcuts.has(e.pointerId)) setKey(e.pointerId);
+    };
 function hit(e: PointerEvent, previous = -1) {
   const box = stage.getBoundingClientRect();
   return hitTest(
@@ -418,19 +505,6 @@ holes.onpointerup =
       if (dragging?.id === e.pointerId) dragging = null;
       if (pointers.delete(e.pointerId)) changed();
     };
-const breath = el("breath");
-breath.onpointerdown = (e) => {
-  breath.setPointerCapture(e.pointerId);
-  blows.add(e.pointerId);
-  update();
-};
-breath.onpointerup =
-  breath.onpointercancel =
-  breath.onlostpointercapture =
-    (e) => {
-      blows.delete(e.pointerId);
-      update();
-    };
 window.onkeydown = window.onkeyup = (e) => {
   if (!playing || dialog.open || editing || e.repeat) return;
   const down = e.type === "keydown",
@@ -443,29 +517,14 @@ window.onkeydown = window.onkeyup = (e) => {
     else pointers.delete(-i - 1);
     changed();
   }
-  if (e.key === "Shift") {
-    if (down) blows.add(-1);
-    else blows.delete(-1);
-    update();
-  }
 };
-function disconnect() {
-  audio.stopMic();
-  input("mic").checked = false;
-  air = 0;
-}
 function suspend() {
   if (playing) {
     stop();
-    disconnect();
     update();
   }
 }
-window.addEventListener("blur", () => {
-  // Native permission sheets can temporarily blur the WebView.
-  if (dialog.open && input("mic").checked) stop();
-  else suspend();
-});
+window.addEventListener("blur", suspend);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) suspend();
 });
@@ -477,36 +536,6 @@ el("settings").onclick = () => {
 };
 el("dismiss").onclick = () => dialog.close();
 dialog.onclose = update;
-input("mute").onchange = () => {
-  audio.muted = input("mute").checked;
-  update();
-};
-input("threshold").oninput = () =>
-  (audio.threshold = Number(input("threshold").value) / 100);
-input("mic").onchange = () => {
-  audio.resume();
-  if (!input("mic").checked) {
-    disconnect();
-    update();
-    return;
-  }
-  automatic = false;
-  update();
-  el("notice").textContent = "请对准麦克风吹气，建议佩戴耳机。";
-  void audio.mic(
-    (v) => {
-      if (air === v) return;
-      air = v;
-      update();
-    },
-    () => {
-      disconnect();
-      el("notice").textContent =
-        "麦克风不可用，请使用 HTTPS 或 localhost 并授权。已切回按住吹气。";
-      update();
-    },
-  );
-};
 function edit(active: boolean) {
   editing = active;
   testing = property.disabled = input("radius").disabled = false;
@@ -515,6 +544,7 @@ function edit(active: boolean) {
   stop();
   show("controls", !active);
   show("editor", active);
+  show("keys", !active);
   for (const id of ["settings", "free", "lesson", "back"])
     (el(id) as HTMLButtonElement).disabled = active;
   guide();
@@ -523,7 +553,6 @@ function edit(active: boolean) {
 }
 el("calibrate").onclick = () => {
   dialog.close();
-  disconnect();
   backup = JSON.parse(JSON.stringify(config));
   selectCourse(false);
   edit(true);
@@ -538,6 +567,7 @@ input("radius").oninput = () => {
   const key = property.value as Property;
   const value = Number(input("radius").value);
   if (key === "radius") config.holes[selected].r = value;
+  else if (key === "gap") setGap(config, value);
   else config[key] = value;
   if (key === "diameter") config.holes.forEach((c) => (c.r = value / 2));
   syncSlider();

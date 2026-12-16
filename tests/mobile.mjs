@@ -183,25 +183,36 @@ try {
   await page.click("#calibrate");
   await page.click("#defaults");
   await page.click("#save");
-  await page.click("#auto");
+  await page.click("#practice");
   await touch("touchStart", [points[0]]);
   await page.waitForTimeout(180);
   assert.ok((await level()) < 0.001);
-  await page.keyboard.down("Shift");
+  assert.equal(await page.locator(".hole.on").count(), 1);
+  await touch("touchEnd", []);
+  await page.click("#sound");
+  const keys = await page.locator("#keys button").evaluateAll((nodes) =>
+    nodes.map((n) => {
+      const rect = n.getBoundingClientRect();
+      return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, id: 0 };
+    }),
+  );
+  assert.equal(keys.length, 9);
+  await touch("touchStart", [keys[0]]);
   await page.waitForTimeout(200);
   assert.ok((await level()) > 0.001);
-  await page.keyboard.up("Shift");
+  assert.equal(await page.locator(".hole.on").count(), 0);
+  await touch("touchMove", [keys[5]]);
+  assert.equal(await page.locator(".hole.on").count(), 4);
   await touch("touchEnd", []);
-  await page.evaluate(() => {
-    navigator.mediaDevices.getUserMedia = async () => {
-      throw new DOMException("Denied", "NotAllowedError");
-    };
-  });
-  await page.click("#settings");
-  await page.click("#mic");
-  await page.getByText(/麦克风不可用/).waitFor();
-  assert.equal(await page.isChecked("#mic"), false);
-  await page.click("#dismiss");
+  await page.waitForTimeout(250);
+  assert.ok((await level()) < 0.001);
+  await page.click("#practice");
+  await page.click("#lesson");
+  await touch("touchStart", [keys[5]]);
+  await page.waitForTimeout(350);
+  assert.match(await page.locator("#guide strong").innerText(), /^低音 6/);
+  assert.ok((await level()) < 0.001);
+  await touch("touchEnd", []);
   await page.click("#back");
   for (const title of ["吹嘴", "葫芦斗", "主管", "副管"]) {
     await page.waitForTimeout(650);

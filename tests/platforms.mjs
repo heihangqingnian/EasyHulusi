@@ -22,7 +22,7 @@ for (const root of ["android/app/src/main/assets", "ios/App/App"]) {
   console.log(root, files.length, "files in sync");
 }
 const ios = readFileSync("ios/App/App/Info.plist", "utf8");
-assert.match(ios, /NSMicrophoneUsageDescription/);
+assert.doesNotMatch(ios, /NSMicrophoneUsageDescription/);
 const icon = readFileSync(
   "ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png",
 );
@@ -32,9 +32,11 @@ const manifest = readFileSync(
   "android/app/src/main/AndroidManifest.xml",
   "utf8",
 );
-for (const permission of ["RECORD_AUDIO", "MODIFY_AUDIO_SETTINGS", "VIBRATE"]) {
-  assert.ok(manifest.includes("android.permission." + permission));
-}
+assert.doesNotMatch(
+  manifest,
+  /RECORD_AUDIO|MODIFY_AUDIO_SETTINGS|hardware\.microphone/,
+);
+assert.match(manifest, /android\.permission\.VIBRATE/);
 const instance = await preview({
   preview: { host: "127.0.0.1", port: 4173, strictPort: true },
 });
